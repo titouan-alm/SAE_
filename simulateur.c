@@ -1,33 +1,72 @@
 #include <stdio.h>
 #include <stdint.h>
 
-
-int16_t memoire[512];
-int16_t XR = 0;
+typedef struct {
+    uint16_t memoire[512]; 
+    int16_t ACC;       
+    int16_t XR;
+    uint16_t IR;
+    uint16_t PC;
+    int N;
+    int Z;
+} Machinem2m;
 
 typedef enum {
-    OP_LDA, OP_STA, OP_ADA, OP_SBA,
-    OP_LDX, OP_STX, OP_ADX, OP_SBX,
-    OP_CPA, OP_CPX, OP_BRI, OP_BZT,
-    OP_BZF, OP_BNT, OP_BNF, OP_INP,
-    OP_OUT, OP_STP,
+    OP_LDA, 
+    OP_STA,
+    OP_ADA, 
+    OP_SBA,
+    OP_LDX, 
+    OP_STX, 
+    OP_ADX, 
+    OP_SBX,
+    OP_CPA, 
+    OP_CPX, 
+    OP_BRI, 
+    OP_BZT,
+    OP_BZF, 
+    OP_BNT, 
+    OP_BNF, 
+    OP_INP,
+    OP_OUT, 
+    OP_STP,
     NB_OPCODES
 } Opcode;
 
 const char * NOMS_OPCODES[NB_OPCODES] = {
-    "LDA", "STA", "ADA", "SBA",
-    "LDX", "STX", "ADX", "SBX",
-    "CPA", "CPX", "BRI", "BZT",
-    "BZF", "BNT", "BNF", "INP",
-    "OUT", "STP"
+    "LDA", 
+    "STA", 
+    "ADA", 
+    "SBA",
+    "LDX", 
+    "STX", 
+    "ADX", 
+    "SBX",
+    "CPA", 
+    "CPX", 
+    "BRI", 
+    "BZT",
+    "BZF", 
+    "BNT", 
+    "BNF", 
+    "INP",
+    "OUT", 
+    "STP"
 };
 
 typedef enum {
-    MODE_IMMEDIATE, MODE_DIRECT, MODE_INDIRECT, MODE_INDEXE, NB_MODES
+    MODE_IMMEDIATE, 
+    MODE_DIRECT, 
+    MODE_INDIRECT, 
+    MODE_INDEXE, 
+    NB_MODES
 } Mode;
 
 const char * NOMS_MODES[NB_MODES] = {
-    "IMMEDIATE", "DIRECT", "INDIRECT", "INDEXE"
+    "IMMEDIATE", 
+    "DIRECT", 
+    "INDIRECT", 
+    "INDEXE"
 };
 
 
@@ -39,55 +78,263 @@ const char * SYMBOLES_MODES[NB_MODES] = {
 };
 
 
+
+/*Initialisation de la structure machine*/
+void initialiser_machine(Machinem2m *m) {
+    for (int i = 0; i < 512; i++) {
+        m->memoire[i] = 0;
+    }
+    m->ACC = 0;
+    m->XR = 0;
+    m->IR = 0;
+    m->PC = 0;
+    m->N = 0;
+    m->Z = 0;
+}
+
+/*Affichage dela machine*/
+void afficher_machine(Machinem2m *m){
+    printf("PC: %d - IR: 0x%X- ACC: %d - XR: %d - N:%d - Z: %d\n___________________________________\n",m->PC, m->IR, m->ACC, m->XR, m->N, m->Z);
+}
+
+
+
+
 /* Fonction de Mode */
 int16_t mode_immediat(uint16_t ofield) {
-    /* Juste vérifie si c'est un chiffre négatif */
     if (ofield & 0x0100) {
         return (int16_t)(ofield | 0xFE00);
     }
     return (int16_t)ofield;
 }
 
-int16_t mode_direct(uint16_t ofield) {
+int16_t mode_direct(uint16_t ofield,Machinem2m *m) {
     if (ofield >= 512) {
         printf("Erreur : adresse mémoire %d \n", ofield);
         return 0;
     }
-    return memoire[ofield];
+    return m->memoire[ofield];
 }
 
-int16_t mode_indirect(uint16_t ofield) {
+int16_t mode_indirect(uint16_t ofield,Machinem2m *m) {
 
     if (ofield >= 512) {
         printf("Erreur : première adresse %d \n", ofield);
         return 0;
     }
 
-    int16_t adresse_cible = memoire[ofield];
+    int16_t adresse_cible = m->memoire[ofield];
 
     if (adresse_cible < 0 || adresse_cible >= 512) {
         printf("Erreur : deuxième adresse %d\n", adresse_cible);
         return 0;
     }
-    return memoire[adresse_cible];
+    return m->memoire[adresse_cible];
 }
 
-int16_t mode_indexe(uint16_t ofield) {
+int16_t mode_indexe(uint16_t ofield,Machinem2m *m) {
 
-    int adresse_finale = ofield + XR;
+    int adresse_finale = ofield + m->XR;
     if (adresse_finale < 0 || adresse_finale >= 512) {
         printf("Erreur : adresse indexée %d \n", adresse_finale);
         return 0;
     }
-    return memoire[adresse_finale];
+    return m->memoire[adresse_finale];
 }
 
-void decoder(uint16_t instruction) {
-    int16_t valeur = 0;
 
-    Opcode opcode = instruction & 0x1F; 
-    uint8_t mode = (instruction >> 5) & 0x03; 
-    uint16_t operande = (instruction >> 7) & 0x1FF;
+
+
+
+
+
+
+
+int16_t lire_valeur (Machinem2m *m, uint8_t mode, uint16_t ofield){
+    if (mode == MODE_IMMEDIATE) {
+        return mode_immediat(ofield);
+    } 
+    else if (mode == MODE_DIRECT) {
+        return mode_direct(ofield, m);
+    } 
+    else if (mode == MODE_INDIRECT) {
+        return mode_indirect(ofield, m);
+    } 
+    else if (mode == MODE_INDEXE) {
+        return mode_indexe(ofield, m);
+    }
+
+    printf("Erreur : mode pas conni %d\n", mode);
+    return 0;
+}
+
+
+
+
+
+int choper_adresse (Machinem2m *m, uint8_t mode, uint16_t ofield){
+    if (mode == MODE_DIRECT) {
+        if (ofield >= 512) {
+            printf("Erreur : adresse %d\n", ofield);
+            return -1;
+        }
+        return ofield; 
+    }
+    // mode indirect
+    else if (mode == MODE_INDIRECT) {
+        if (ofield >= 512) {
+            printf("Erreur : première adresse %d\n", ofield);
+            return -1;
+        }
+        int adresse_cible = m->memoire[ofield]; 
+        if (adresse_cible < 0 || adresse_cible >= 512) {
+            printf("Erreur : deuxième adresse %d\n", adresse_cible);
+            return -1;
+        }
+        return adresse_cible;
+    }
+    
+    // mode indexe
+    else if (mode == MODE_INDEXE) {
+        int adresse_finale = ofield + m->XR;
+        if (adresse_finale < 0 || adresse_finale >= 512) {
+            printf("Erreur : adresse indexée %d\n", adresse_finale);
+            return -1;
+        }
+        return adresse_finale; 
+    }
+    return -1;
+}
+
+
+
+void executer_une_instruction(Machinem2m *m,Opcode opcode, uint8_t mode, uint16_t operande  ) {
+
+    switch (opcode) {
+
+        /* Instruction pour lire valeur*/
+        case OP_LDA: {
+            int16_t valeur = lire_valeur(m, mode, operande); 
+            m->ACC = valeur;
+            m->N = (m->ACC < 0);
+            m->Z = (m->ACC == 0);
+            break;
+        }
+
+        case OP_ADA: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->ACC = m->ACC + valeur;
+            m->N = (m->ACC < 0);
+            m->Z = (m->ACC == 0);
+            break;
+        }
+
+        case OP_SBA: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->ACC = m->ACC - valeur;
+            m->N = (m->ACC < 0);
+            m->Z = (m->ACC == 0);
+            break;
+        }
+        case OP_LDX: {
+            int16_t valeur = lire_valeur(m, mode, operande); 
+            m->XR = valeur;
+            m->N = (m->XR < 0);
+            m->Z = (m->XR == 0);
+            break;
+        }
+        case OP_ADX: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->XR = m->XR + valeur;
+            m->N = (m->XR < 0);
+            m->Z = (m->XR == 0);
+            break;
+        }
+        case OP_SBX: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->XR = m->XR - valeur;
+            m->N = (m->XR < 0);
+            m->Z = (m->XR == 0);
+            break;
+        }
+        case OP_CPA: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->N = (m->ACC < valeur);
+            m->Z = (m->ACC == valeur);
+            break;
+        }
+        case OP_CPX: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->N = (m->XR < valeur);
+            m->Z = (m->XR == valeur);
+            break;
+        }
+        /* instruction pour ecrire */
+        case OP_STA: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1) {
+                m->memoire[adresse] = m->ACC; 
+            }
+            break;
+        }
+
+        case OP_STX: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1) {
+                m->memoire[adresse] = m->XR; 
+            }
+            break;
+        }
+
+        /* instructioin branch*/
+        case OP_BRI: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1) {
+                m->PC = adresse; 
+            }
+            break;
+        }
+
+        case OP_BZT: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1 && m->Z == 1) {
+                m->PC = adresse;
+            }
+            break;
+        }
+        case OP_BZF: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1 && m->Z == 0) {
+                m->PC = adresse;
+            }
+            break;
+        }
+        case OP_BNT: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1 && m->N == 1) {
+                m->PC = adresse;
+            }
+            break;
+        }
+        case OP_BNF: {
+            int adresse = choper_adresse(m, mode, operande);
+            if (adresse != -1 && m->N == 0) {
+                m->PC = adresse;
+            }
+            break;
+        }
+}
+}
+
+
+
+void decoder(Machinem2m *m) {
+    m->IR = m->memoire[m->PC];
+    m->PC++;
+
+    Opcode opcode = m->IR & 0x1F; 
+    uint8_t mode = (m->IR >> 5) & 0x03; 
+    uint16_t operande = (m->IR >> 7) & 0x1FF;
 
     if (opcode < NB_OPCODES) {
         printf("Opcode : %s - numro %d\n", NOMS_OPCODES[opcode], opcode);
@@ -103,34 +350,36 @@ void decoder(uint16_t instruction) {
         return;
     }
 
-    // Choix de la fonction selon le mode
-    if (mode == MODE_IMMEDIATE) {
-        valeur = mode_immediat(operande);
-        printf("Valeur imediat : %d\n", valeur);
-    } 
-    else if (mode == MODE_DIRECT) {
-        valeur = mode_direct(operande);
-        printf("Valeur lue a l'adresse %d : %d\n", operande, valeur);
-    } 
-    else if (mode == MODE_INDIRECT) {
-        valeur = mode_indirect(operande);
-        printf("Valeur lue indirectement via l'adresse %d : %d\n", operande, valeur);
-    }
-    else if (mode == MODE_INDEXE) {
-        valeur = mode_indexe(operande);
-        printf("Valeur lue à l'adresse (%d + XR) : %d\n", operande, valeur);
-    }
-
-    printf("Résultat : %s %s%d\n", NOMS_OPCODES[opcode], SYMBOLES_MODES[mode], valeur);
+    
+    printf("Résultat : %s %s%d\n", NOMS_OPCODES[opcode], SYMBOLES_MODES[mode], operande);
+    executer_une_instruction(m, opcode, mode, operande);
 }
+
 
 int main() {
+    Machinem2m ma_machine;      
+    initialiser_machine(&ma_machine);
+    afficher_machine(&ma_machine);
 
-    memoire[9] = 25;
-    memoire[25] = 12;
+    ma_machine.memoire[0] = 0x0280;
+    ma_machine.memoire[1] = 0x0182;
+    ma_machine.memoire[2] = 0x02A1; 
+    ma_machine.memoire[3] = 0x0011;
 
-    uint16_t test = 0x04A2; 
-    decoder(test);
+    decoder(&ma_machine);
+    afficher_machine(&ma_machine);
 
+    decoder(&ma_machine);
+    afficher_machine(&ma_machine);
+
+    decoder(&ma_machine);
+    afficher_machine(&ma_machine);
+
+    printf("contenu de memoire[5] : %d\n", ma_machine.memoire[5]);
     return 0;
 }
+
+/*
+gcc -Wall -Wextra test2.c -o test1
+./test1
+*/
