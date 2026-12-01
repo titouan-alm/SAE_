@@ -9,6 +9,7 @@ typedef struct {
     uint16_t PC;
     int N;
     int Z;
+    int STATUS;
 } Machinem2m;
 
 typedef enum {
@@ -90,6 +91,7 @@ void initialiser_machine(Machinem2m *m) {
     m->PC = 0;
     m->N = 0;
     m->Z = 0;
+    m->STATUS = 1;
 }
 
 /*Affichage dela machine*/
@@ -323,6 +325,28 @@ void executer_une_instruction(Machinem2m *m,Opcode opcode, uint8_t mode, uint16_
             }
             break;
         }
+        /*instructio speciale*/
+        case OP_INP: {
+            printf("entrer un nombre :");
+            int input;
+            scanf("%d", &input);
+            m->ACC = (int16_t)input;
+            m->N = (m->ACC < 0);
+            m->Z = (m->ACC == 0);
+            break;
+        }
+        case OP_OUT: {
+            printf("output: %d\n", m->ACC);
+            break;
+        }
+        /*instruction de fin*/
+        case OP_STP: {
+            int16_t valeur = lire_valeur(m, mode, operande);
+            m->ACC = valeur;
+            m->STATUS = 0;
+            printf("Arrêt du programme : %d.\n", m->ACC);
+            break;
+        }
 }
 }
 
@@ -359,6 +383,7 @@ void decoder(Machinem2m *m) {
 int main() {
     Machinem2m ma_machine;      
     initialiser_machine(&ma_machine);
+
     afficher_machine(&ma_machine);
 
     ma_machine.memoire[0] = 0x0280;
@@ -366,14 +391,11 @@ int main() {
     ma_machine.memoire[2] = 0x02A1; 
     ma_machine.memoire[3] = 0x0011;
 
-    decoder(&ma_machine);
-    afficher_machine(&ma_machine);
-
-    decoder(&ma_machine);
-    afficher_machine(&ma_machine);
-
-    decoder(&ma_machine);
-    afficher_machine(&ma_machine);
+    while (ma_machine.STATUS == 1)
+    {
+        decoder(&ma_machine);
+        afficher_machine(&ma_machine);
+    }
 
     printf("contenu de memoire[5] : %d\n", ma_machine.memoire[5]);
     return 0;
