@@ -32,10 +32,10 @@ const char * NOMS_MODES[NB_MODES] = {
 
 
 const char * SYMBOLES_MODES[NB_MODES] = {
-    "",   // 0 : MODE_IMMEDIATE
-    "&",  // 1 : MODE_DIRECT -> &
-    "*",  // 2 : MODE_INDIRECT -> *
-    "#"   // 3 : MODE_INDEXE -> #
+    "",   // 0 :  imediat
+    "&",  // 1 : direct -> &
+    "*",  // 2 : indirect -> *
+    "#"   // 3 : indexe -> #
 };
 
 
@@ -90,27 +90,27 @@ void decoder(uint16_t instruction) {
     uint16_t operande = (instruction >> 7) & 0x1FF;
 
     if (opcode < NB_OPCODES) {
-        printf("Opcode : %s (numéro %d)\n", NOMS_OPCODES[opcode], opcode);
+        printf("Opcode : %s - numro %d\n", NOMS_OPCODES[opcode], opcode);
     } else {
-        printf("Erreur sur l'opcode (numéro %d)\n", opcode);
+        printf("Erreur sur l'opcode numero %d\n", opcode);
         return; 
     }
 
     if (mode < NB_MODES) {
-        printf("Mode : %s (numéro %d)\n", NOMS_MODES[mode], mode);
+        printf("Mode : %s - numero %d\n", NOMS_MODES[mode], mode);
     } else {
-        printf("Erreur sur le mode (numéro %d)\n", mode);
+        printf("Erreur sur le mode numero %d\n", mode);
         return;
     }
 
     // Choix de la fonction selon le mode
     if (mode == MODE_IMMEDIATE) {
         valeur = mode_immediat(operande);
-        printf("Valeur immédiate : %d\n", valeur);
+        printf("Valeur imediat : %d\n", valeur);
     } 
     else if (mode == MODE_DIRECT) {
         valeur = mode_direct(operande);
-        printf("Valeur lue à l'adresse %d : %d\n", operande, valeur);
+        printf("Valeur lue a l'adresse %d : %d\n", operande, valeur);
     } 
     else if (mode == MODE_INDIRECT) {
         valeur = mode_indirect(operande);
