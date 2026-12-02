@@ -173,7 +173,6 @@ int16_t lire_valeur (Machinem2m *m, uint8_t mode, uint16_t ofield){
 
 
 
-
 int choper_adresse (Machinem2m *m, uint8_t mode, uint16_t ofield){
     if (mode == MODE_DIRECT) {
         if (ofield >= 512) {
@@ -347,6 +346,9 @@ void executer_une_instruction(Machinem2m *m,Opcode opcode, uint8_t mode, uint16_
             printf("Arrêt du programme : %d.\n", m->ACC);
             break;
         }
+        case NB_OPCODES: {
+            break;
+        }
 }
 }
 
@@ -379,17 +381,31 @@ void decoder(Machinem2m *m) {
     executer_une_instruction(m, opcode, mode, operande);
 }
 
+int chargement_fichier_bin(const char *nom_fichier, Machinem2m * m){
+    FILE * fichier = fopen(nom_fichier, "rb");
+    if (fichier == NULL) {
+        printf("erreur : le fichier fonctionne pas : %s\n", nom_fichier);
+        return 0; 
+    }
 
-int main() {
+    fread(m->memoire, sizeof(uint16_t), 512, fichier);
+    fclose(fichier);
+    return 1;
+} 
+
+int main(int argc, char *argv[]) {
+
+    if (argc < 2) {
+        printf("Pas de fichier fourni");
+        return 1;
+    }
+
     Machinem2m ma_machine;      
     initialiser_machine(&ma_machine);
 
-    afficher_machine(&ma_machine);
+    chargement_fichier_bin(argv[1], &ma_machine);
 
-    ma_machine.memoire[0] = 0x0280;
-    ma_machine.memoire[1] = 0x0182;
-    ma_machine.memoire[2] = 0x02A1; 
-    ma_machine.memoire[3] = 0x0011;
+    afficher_machine(&ma_machine);
 
     while (ma_machine.STATUS == 1)
     {
@@ -397,7 +413,6 @@ int main() {
         afficher_machine(&ma_machine);
     }
 
-    printf("contenu de memoire[5] : %d\n", ma_machine.memoire[5]);
     return 0;
 }
 
