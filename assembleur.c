@@ -73,6 +73,7 @@ int analyser_ligne(char ligne[], LigneAsm *res) {
     }
 
 
+    /*instruction*/
     j = 0;
     while (ligne[i] != ' ' && ligne[i] != '\n' && ligne[i] != '\0' && ligne[i] != '\t') {
         if (j < 9) {
@@ -92,7 +93,7 @@ int analyser_ligne(char ligne[], LigneAsm *res) {
     }
 
 
-    /*ligne vide*/
+    /*skip espace*/
     while (ligne[i] == ' ' ) {
         i++;
     }
@@ -146,11 +147,9 @@ int main(int argc, char *argv[]) {
 
     FILE *fichier = fopen(nom_fichier, "r");
     if (fichier == NULL) {
-        printf("Erreur :impossible d ouvrir le fichier %s\n", nom_fichier);
+        printf("erreur :impossible d ouvrir le fichier %s\n", nom_fichier);
         return 1;
     }
-
-
 
 
     while (fgets(buffer, TAILLE_LIGNE, fichier) != NULL) {
@@ -169,9 +168,13 @@ int main(int argc, char *argv[]) {
             nb_erreurs++;
         }
     }
+
+
     fclose(fichier);
 
-    printf("\nbilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_ok, nb_erreurs);
+    printf("\n____________________________________________________________________________________________\n");
+    printf("\n bilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_ok, nb_erreurs);
+    printf("\n____________________________________________________________________________________________\n");
 
     return 0;
 }
