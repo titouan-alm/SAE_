@@ -22,6 +22,138 @@ int est_alphanumerique(char mot[]) {
     return 1;
 }
 
+typedef enum {
+    OP_LDA, 
+    OP_STA,
+    OP_ADA, 
+    OP_SBA,
+    OP_LDX, 
+    OP_STX, 
+    OP_ADX, 
+    OP_SBX,
+    OP_CPA, 
+    OP_CPX, 
+    OP_BRI, 
+    OP_BZT,
+    OP_BZF, 
+    OP_BNT, 
+    OP_BNF, 
+    OP_INP,
+    OP_OUT, 
+    OP_STP,
+    NB_OPCODES
+} Opcode;
+
+const char * NOMS_OPCODES[NB_OPCODES] = {
+    "LDA", 
+    "STA", 
+    "ADA", 
+    "SBA",
+    "LDX", 
+    "STX", 
+    "ADX", 
+    "SBX",
+    "CPA", 
+    "CPX", 
+    "BRI", 
+    "BZT",
+    "BZF", 
+    "BNT", 
+    "BNF", 
+    "INP",
+    "OUT", 
+    "STP"
+};
+
+typedef enum {
+    MODE_IMMEDIATE, 
+    MODE_DIRECT, 
+    MODE_INDIRECT, 
+    MODE_INDEXE, 
+    NB_MODES
+} Mode;
+
+const char * NOMS_MODES[NB_MODES] = {
+    "IMMEDIATE", 
+    "DIRECT", 
+    "INDIRECT", 
+    "INDEXE"
+};
+
+
+const char * SYMBOLES_MODES[NB_MODES] = {
+    "",   /* 0 :  imediat */
+    "&",  /* 1 : direct -> & */
+    "*",  /* 2 : indirect -> * */
+    "#"   /* 3 : indexe -> # */
+};
+
+
+/* Big tableau pour savoir quel mnemonique à quels mode de dispo */
+const int MODES_AUTORISES[NB_OPCODES][NB_MODES] = {
+    {1, 1, 1, 1}, /* LDA : tout */
+    {0, 1, 1, 1}, /* STA : pas immédiat */
+    {1, 1, 1, 1}, /* ADA : tout */
+    {1, 1, 1, 1}, /* SBA : tout */
+    {1, 1, 1, 1}, /* LDX : tout */
+    {0, 1, 1, 1}, /* STX : pas immédiat */
+    {1, 1, 1, 1}, /* ADX : tout */
+    {1, 1, 1, 1}, /* SBX : tout */
+    {1, 1, 1, 1}, /* CPA : tout */
+    {1, 1, 1, 1}, /* CPX : tout */
+    {0, 1, 1, 1}, /* BRI : pas immédiat */
+    {0, 1, 1, 1}, /* BZT : pas immédiat */
+    {0, 1, 1, 1}, /* BZF : pas immédiat */
+    {0, 1, 1, 1}, /* BNT : pas immédiat */
+    {0, 1, 1, 1}, /* BNF : pas immédiat */
+    {1, 0, 0, 0}, /* INP : pas direct, pas indirect, pas indexe */
+    {1, 0, 0, 0}, /* OUT : pas direct, pas indirect, pas indexe  */
+    {1, 1, 1, 1}  /* STP : tout */
+};
+
+
+int comparateur(char instruction[], char operande[], int numero_ligne) {
+
+
+    Mode mode;
+
+    if (operande[0] == '&') {
+        mode = MODE_DIRECT;
+    } else if (operande[0] == '*') {
+        mode = MODE_INDIRECT;
+    } else if (operande[0] == '#') {
+        mode = MODE_INDEXE;
+    } else {
+        mode = MODE_IMMEDIATE;
+    }
+
+
+    int opcode_trouve = -1;
+    for (int i = 0; i < NB_OPCODES; i++) {
+        if (strcmp(instruction, NOMS_OPCODES[i]) == 0) {
+            opcode_trouve = i;
+            break;
+        }
+    }
+
+    if (opcode_trouve == -1) {
+        printf("ligne %d: erreur instruction inconnu(%s)\n", numero_ligne, instruction);
+        return -1;
+    } else {
+        printf("ligne %d: Opcode autorisé : %s \n",numero_ligne,NOMS_OPCODES[opcode_trouve]);
+    }
+
+
+    if (MODES_AUTORISES[opcode_trouve][mode] == 0) {
+        printf("ligne %d : erreur mode %s interdit pour %s\n", numero_ligne, NOMS_MODES[mode], instruction);
+        return -1;
+    } else {
+        printf("ligne %d: Mode autorisé : %s \n",numero_ligne,NOMS_MODES[mode]);
+    }
+
+    return 1;
+
+}
 
 
 int analyser_ligne(char ligne[], LigneAsm *res) {
@@ -44,7 +176,6 @@ int analyser_ligne(char ligne[], LigneAsm *res) {
         while (ligne[i] != ' ' && ligne[i] != '\n' && ligne[i] != '\0'  && ligne[i] != '\t') {
             if (j < 4) {
                 res->label[j] = ligne[i];
-                printf("blablabla :   %d \n",res->label[j]);
             }
             j++;
             i++;
@@ -118,13 +249,21 @@ int analyser_ligne(char ligne[], LigneAsm *res) {
         return -1;
     }
 
+    int resultat = comparateur(res->instruction, res->operande, res->numero_ligne);
+
+    if (resultat == -1){
+        return -1;
+    }
 
     return 1;
 }
 
+
+
 void afficher_ligne(LigneAsm *l) {
 
     printf("Ligne : %d, label: [%s] - instruction: [%s] - operande : [%s]\n",l->numero_ligne, l->label, l->instruction, l->operande);
+    printf("\n____________________________________________________________________________________________\n");
 }
 
 
