@@ -1,6 +1,8 @@
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <ctype.h>
+#include <stdlib.h>
 
 #define TAILLE_LIGNE 512
 
@@ -12,15 +14,13 @@ typedef struct {
     char operande[32];
 } LigneAsm;
 
-/*test que c'est bien lettre et chiffre*/
-int est_alphanumerique(char mot[]) {
-    for (int i = 0; mot[i] != '\0'; i++) {
-        if (!isalnum(mot[i])) {
-            return 0;
-        }
-    }
-    return 1;
-}
+typedef struct {
+    int numero_ligne;
+    int opcode;
+    int mode;
+    int operande;
+    uint16_t resultat; 
+} LigneBin;
 
 typedef enum {
     OP_LDA, 
@@ -111,20 +111,45 @@ const int MODES_AUTORISES[NB_OPCODES][NB_MODES] = {
     {1, 1, 1, 1}  /* STP : tout */
 };
 
+/*test que c'est bien lettre et chiffre*/
+int est_alphanumerique(char mot[]) {
+    for (int i = 0; mot[i] != '\0'; i++) {
+        if (!isalnum(mot[i])) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
-int comparateur(char instruction[], char operande[], int numero_ligne) {
 
 
+void convertisseur(LigneBin *lignebin){
+
+    lignebin->resultat = ((lignebin->operande & 0x1FF) << 7) | ((lignebin->mode & 0x03) << 5) | (lignebin->opcode & 0x1F);
+
+}
+
+int comparateur(char instruction[], char operande[], int numero_ligne, LigneBin *lignebin) {
+    lignebin->numero_ligne=numero_ligne;
+    
     Mode mode;
 
     if (operande[0] == '&') {
         mode = MODE_DIRECT;
+        lignebin->mode = mode;
+        lignebin->operande = atoi(&operande[1]);
     } else if (operande[0] == '*') {
         mode = MODE_INDIRECT;
+        lignebin->mode = mode;
+        lignebin->operande = atoi(&operande[1]);
     } else if (operande[0] == '#') {
         mode = MODE_INDEXE;
+        lignebin->mode = mode;
+        lignebin->operande = atoi(&operande[1]);
     } else {
         mode = MODE_IMMEDIATE;
+        lignebin->mode = mode;
+        lignebin->operande = atoi(operande);
     }
 
 
@@ -140,6 +165,7 @@ int comparateur(char instruction[], char operande[], int numero_ligne) {
         printf("ligne %d: erreur instruction inconnu(%s)\n", numero_ligne, instruction);
         return -1;
     } else {
+        lignebin->opcode=opcode_trouve;
         printf("ligne %d: Opcode autorisé : %s \n",numero_ligne,NOMS_OPCODES[opcode_trouve]);
     }
 
@@ -156,7 +182,8 @@ int comparateur(char instruction[], char operande[], int numero_ligne) {
 }
 
 
-int analyser_ligne(char ligne[], LigneAsm *res) {
+int analyser_ligne(char ligne[], LigneAsm *res, uint16_t memoire[], int *adresse_actuel) {
+    LigneBin lignebin;
     int i = 0;
     int j = 0;
 
@@ -249,14 +276,29 @@ int analyser_ligne(char ligne[], LigneAsm *res) {
         return -1;
     }
 
-    int resultat = comparateur(res->instruction, res->operande, res->numero_ligne);
+    int resultat = comparateur(res->instruction, res->operande, res->numero_ligne, &lignebin);
 
     if (resultat == -1){
         return -1;
     }
+    
+    convertisseur(&lignebin);
+    memoire[*adresse_actuel] = lignebin.resultat;
+    *adresse_actuel += 1;
+
+
+    printf("ligne %d: opcode bin :%d - mode bin : %d - operande bin : %d\n", lignebin.numero_ligne,lignebin.opcode,lignebin.mode,lignebin.operande );
+    printf("======================================================================\n");
+    printf("============================Résultat==================================\n");
+    printf("======================================================================\n");
+    printf("ligne %d: %x\n", lignebin.numero_ligne, lignebin.resultat );
+    printf("======================================================================\n");
 
     return 1;
 }
+
+
+
 
 
 
@@ -274,7 +316,8 @@ int main(int argc, char *argv[]) {
     int nb_ok = 0;
     int nb_erreurs = 0;
     char nom_fichier[512];
-
+    uint16_t memoire[512] = {0};
+    int adresse_actuel = 0;
 
     if (argc >= 2) {
         snprintf(nom_fichier, sizeof(nom_fichier), "%s", argv[1]);
@@ -298,7 +341,7 @@ int main(int argc, char *argv[]) {
         ma_ligne.numero_ligne = num_ligne;
 
 
-        int resultat = analyser_ligne(buffer, &ma_ligne);
+        int resultat = analyser_ligne(buffer, &ma_ligne, memoire, &adresse_actuel);
 
         if (resultat == 1) {
             afficher_ligne(&ma_ligne);
@@ -311,9 +354,14 @@ int main(int argc, char *argv[]) {
 
     fclose(fichier);
 
-    printf("\n____________________________________________________________________________________________\n");
+    printf("\n\n\n____________________________________________________________________________________________\n");
     printf("\n bilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_ok, nb_erreurs);
     printf("\n____________________________________________________________________________________________\n");
+
+    printf("\n tableau memoire:\n");
+    for (int i = 0; i < adresse_actuel; i++) {
+        printf("memoire[%d]=0x%04X\n", i, memoire[i]);
+    }
 
     return 0;
 }
