@@ -86,7 +86,7 @@ const char * SYMBOLES_MODES[NB_MODES] = {
 /*Initialisation de la structure machine*/
 void initialiser_machine(Machinem2m *m) {
     /*
-    Remet tt les cases memoire et registres à 0 et STATUS à 1
+    Remet  tout les cases memoire et registres à 0 et STATUS à 1
 
     Arg(s):
     -m[Machinem2m *]: pointeur vers la machine à init
@@ -160,7 +160,7 @@ int16_t mode_direct(uint16_t ofield,Machinem2m *m) {
 
 int16_t mode_indirect(uint16_t ofield,Machinem2m *m) {
     /*
-    Lit une valeur en mode indirect (adresse ds la memoire puis valeur finale)
+    Lit une valeur en mode indirect (adresse  dans la memoire puis valeur finale)
 
     Arg(s):
     -ofield[uint16_t]: adresse de la 1ere case memoire
@@ -220,7 +220,7 @@ int16_t lire_valeur (Machinem2m *m, uint8_t mode, uint16_t ofield){
     -ofield[uint16_t]: champ operande
 
     Return:
-    la valeur récupérée ou 0 si mode pas conni
+    la valeur récupérée ou 0 si mode pas connu
     */
     if (mode == MODE_IMMEDIATE) {
         return mode_immediat(ofield);
@@ -483,7 +483,7 @@ void decoder(Machinem2m *m) {
 
 int chargement_fichier_bin(const char *nom_fichier, Machinem2m * m){
     /*
-    Charge un fichier .bin ds la memoire de la machine
+    Charge un fichier .bin  dans la memoire de la machine
 
     Arg(s):
     -nom_fichier[const char *]: chemin du fichier binaire

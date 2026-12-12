@@ -7,7 +7,7 @@
 #define TAILLE_LIGNE 512
 
 
-// struct pr stocker une ligne decoupée du fichier asm
+// struct  pourstocker une ligne decoupée du fichier asm
 typedef struct {
     int numero_ligne;
     char label[10];
@@ -107,7 +107,7 @@ const int MODES_AUTORISES[NB_OPCODES][NB_MODES] = {
 };
 
 
-// table pr garder les labels et leur adresse
+// table  pourgarder les labels et leur adresse
 typedef struct {
     char nom[10];
     int adresse;
@@ -147,7 +147,7 @@ int est_alphanumerique(char mot[]) {
 
 int chercher_label(TableLabel table[], int nb_label, char nom_cherche[]) {
     /*
-    Cherche un label ds la table des labels
+    Cherche un label  dans la table des labels
 
     Arg(s):
     -table[TableLabel[]]: tableau des labels enregistrés
@@ -187,7 +187,7 @@ int comparateur(char instruction[], char operande[], int numero_ligne, NoeudAST 
     Arg(s):
     -instruction[char[]]: mnemonique de la ligne
     -operande[char[]]: operande brut (avec ou sans symbole / label)
-    -numero_ligne[int]: numero de ligne ds le fichier
+    -numero_ligne[int]: numero de ligne  dans le fichier
     -noeud[NoeudAST *]: structure a remplir
 
     Return:
@@ -278,7 +278,7 @@ int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, 
 
     Arg(s):
     -ligne[char[]]: ligne brute lue ds le fichier
-    -res[LigneAsm *]: struct pr stocker les morceaux de la ligne
+    -res[LigneAsm *]: struct  pourstocker les morceaux de la ligne
     -ast[NoeudAST[]]: tableau de l'ast
     -nb_noeuds[int *]: pointeur vers le nb de noeuds
     -table_label[TableLabel[]]: table des labels
@@ -406,11 +406,11 @@ int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, 
 
 int generer_le_binaire(NoeudAST ast[], int nb_noeuds, TableLabel table_label[], int nb_label, uint16_t memoire[]) {
     /*
-    Genere tt le binaire a partir de l'ast et remplit la memoire (etape 7)
+    Genere  tout le binaire a partir de l'ast et remplit la memoire (etape 7)
 
     Arg(s):
     -ast[NoeudAST[]]: tableau de l'ast
-    -nb_noeuds[int]: nb de noeuds ds l'ast
+    -nb_noeuds[int]: nb de noeuds  dans l'ast
     -table_label[TableLabel[]]: table des labels
     -nb_label[int]: nb de labels
     -memoire[uint16_t[]]: tableau memoire de sortie
@@ -441,7 +441,7 @@ int generer_le_binaire(NoeudAST ast[], int nb_noeuds, TableLabel table_label[], 
 
 void afficher_ligne(LigneAsm *l) {
     /*
-    Affiche juste une ligne asm découpée pr debug
+    Affiche juste une ligne asm découpée  pourdebug
 
     Arg(s):
     -l[LigneAsm *]: pointeur vers la ligne a afficher
