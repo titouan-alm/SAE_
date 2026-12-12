@@ -7,6 +7,7 @@
 #define TAILLE_LIGNE 512
 
 
+// struct pr stocker une ligne decoupée du fichier asm
 typedef struct {
     int numero_ligne;
     char label[10];
@@ -14,14 +15,7 @@ typedef struct {
     char operande[32];
 } LigneAsm;
 
-typedef struct {
-    int numero_ligne;
-    int opcode;
-    int mode;
-    int operande;
-    uint16_t resultat; 
-} LigneBin;
-
+// tt les opcodes de la machine
 typedef enum {
     OP_LDA, 
     OP_STA,
@@ -65,6 +59,7 @@ const char * NOMS_OPCODES[NB_OPCODES] = {
     "STP"
 };
 
+// les modes d'adressage
 typedef enum {
     MODE_IMMEDIATE, 
     MODE_DIRECT, 
@@ -112,11 +107,13 @@ const int MODES_AUTORISES[NB_OPCODES][NB_MODES] = {
 };
 
 
+// table pr garder les labels et leur adresse
 typedef struct {
     char nom[10];
     int adresse;
 } TableLabel;
 
+// un noeud de l'ast (passe 1)
 typedef struct {
     int numero_ligne;
     int adresse_memoire;
@@ -131,6 +128,15 @@ typedef struct {
 
 /*test que c'est bien lettre et chiffre*/
 int est_alphanumerique(char mot[]) {
+    /*
+    Verifie si un mot contient que des lettres et chiffres
+
+    Arg(s):
+    -mot[char[]]: le mot a verifier
+
+    Return:
+    1 si ok, 0 sinon
+    */
     for (int i = 0; mot[i] != '\0'; i++) {
         if (!isalnum(mot[i])) {
             return 0;
@@ -140,6 +146,17 @@ int est_alphanumerique(char mot[]) {
 }
 
 int chercher_label(TableLabel table[], int nb_label, char nom_cherche[]) {
+    /*
+    Cherche un label ds la table des labels
+
+    Arg(s):
+    -table[TableLabel[]]: tableau des labels enregistrés
+    -nb_label[int]: nb de labels ds la table
+    -nom_cherche[char[]]: nom du label qu'on cherche
+
+    Return:
+    l'adresse du label ou -1 si pas trouvé
+    */
     for (int i = 0; i < nb_label; i++) {
         if (strcmp(table[i].nom, nom_cherche) == 0) {
             return table[i].adresse;
@@ -149,12 +166,33 @@ int chercher_label(TableLabel table[], int nb_label, char nom_cherche[]) {
 }
 
 void convertisseur(NoeudAST *noeud){
+    /*
+    Fabrique le mot binaire de 16 bits a partir d'un noeud de l'ast
+
+    Arg(s):
+    -noeud[NoeudAST *]: pointeur vers le noeud a convertir
+
+    Return:
+    rien
+    */
 
     noeud->resultat = ((noeud->operande & 0x1FF) << 7) | ((noeud->mode & 0x03) << 5) | (noeud->opcode & 0x1F);
 
 }
 
 int comparateur(char instruction[], char operande[], int numero_ligne, NoeudAST *noeud) {
+    /*
+    Verif l'instruction et le mode et remplit qlq champs du noeud ast
+
+    Arg(s):
+    -instruction[char[]]: mnemonique de la ligne
+    -operande[char[]]: operande brut (avec ou sans symbole / label)
+    -numero_ligne[int]: numero de ligne ds le fichier
+    -noeud[NoeudAST *]: structure a remplir
+
+    Return:
+    1 si valide, -1 si erreur
+    */
     noeud->numero_ligne = numero_ligne;
     noeud->est_un_label = 0;
     noeud->nom_label[0] = '\0';
@@ -235,6 +273,22 @@ int comparateur(char instruction[], char operande[], int numero_ligne, NoeudAST 
 
 
 int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, TableLabel table_label[], int *nb_label, int *adresse_actuel) {
+    /*
+    Découpe une ligne asm, enregistre les labels et ajoute le noeud dans l'ast
+
+    Arg(s):
+    -ligne[char[]]: ligne brute lue ds le fichier
+    -res[LigneAsm *]: struct pr stocker les morceaux de la ligne
+    -ast[NoeudAST[]]: tableau de l'ast
+    -nb_noeuds[int *]: pointeur vers le nb de noeuds
+    -table_label[TableLabel[]]: table des labels
+    -nb_label[int *]: pointeur vers le nb de labels
+    -adresse_actuel[int *]: pointeur vers l'adresse memoire courante
+
+    Return:
+    1 si ligne ok, 0 si commentaire/vide, -1 si erreur
+    */
+
     NoeudAST nouveau_noeud;
 
     int i = 0;
@@ -351,7 +405,19 @@ int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, 
 
 
 int generer_le_binaire(NoeudAST ast[], int nb_noeuds, TableLabel table_label[], int nb_label, uint16_t memoire[]) {
-    
+    /*
+    Genere tt le binaire a partir de l'ast et remplit la memoire (etape 7)
+
+    Arg(s):
+    -ast[NoeudAST[]]: tableau de l'ast
+    -nb_noeuds[int]: nb de noeuds ds l'ast
+    -table_label[TableLabel[]]: table des labels
+    -nb_label[int]: nb de labels
+    -memoire[uint16_t[]]: tableau memoire de sortie
+
+    Return:
+    1 si ok, -1 si label inconnu
+    */
     for (int i = 0; i < nb_noeuds; i++) {
 
         if (ast[i].est_un_label == 1) {
@@ -374,6 +440,15 @@ int generer_le_binaire(NoeudAST ast[], int nb_noeuds, TableLabel table_label[], 
 
 
 void afficher_ligne(LigneAsm *l) {
+    /*
+    Affiche juste une ligne asm découpée pr debug
+
+    Arg(s):
+    -l[LigneAsm *]: pointeur vers la ligne a afficher
+
+    Return:
+    rien
+    */
 
     printf("Ligne : %d, label: [%s] - instruction: [%s] - operande : [%s]\n",l->numero_ligne, l->label, l->instruction, l->operande);
     printf("\n____________________________________________________________________________________________\n");
