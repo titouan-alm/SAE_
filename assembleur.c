@@ -111,6 +111,24 @@ const int MODES_AUTORISES[NB_OPCODES][NB_MODES] = {
     {1, 1, 1, 1}  /* STP : tout */
 };
 
+
+typedef struct {
+    char nom[10];
+    int adresse;
+} TableLabel;
+
+typedef struct {
+    int numero_ligne;
+    int adresse_memoire;
+    int opcode;
+    int mode;
+    int est_un_label;
+    int operande;
+    char nom_label[32];
+    uint16_t resultat;
+} NoeudAST;
+
+
 /*test que c'est bien lettre et chiffre*/
 int est_alphanumerique(char mot[]) {
     for (int i = 0; mot[i] != '\0'; i++) {
@@ -121,7 +139,14 @@ int est_alphanumerique(char mot[]) {
     return 1;
 }
 
-
+int chercher_label(TableLabel table[], int nb_label, char nom_cherche[]) {
+    for (int i = 0; i < nb_label; i++) {
+        if (strcmp(table[i].nom, nom_cherche) == 0) {
+            return table[i].adresse;
+        }
+    }
+    return -1;
+}
 
 void convertisseur(LigneBin *lignebin){
 
@@ -129,27 +154,54 @@ void convertisseur(LigneBin *lignebin){
 
 }
 
-int comparateur(char instruction[], char operande[], int numero_ligne, LigneBin *lignebin) {
-    lignebin->numero_ligne=numero_ligne;
+int comparateur(char instruction[], char operande[], int numero_ligne, NoeudAST *noeud) {
+    noeud->numero_ligne = numero_ligne;
+    noeud->est_un_label = 0;
+    noeud->nom_label[0] = '\0';
     
     Mode mode;
 
     if (operande[0] == '&') {
         mode = MODE_DIRECT;
-        lignebin->mode = mode;
-        lignebin->operande = atoi(&operande[1]);
+        noeud->mode = mode;
+        if (isdigit(operande[1]) || operande[1] == '-') {
+            noeud->est_un_label = 0;
+            noeud->operande = atoi(&operande[1]);
+        } else {
+            noeud->est_un_label = 1;
+            snprintf(noeud->nom_label, sizeof(noeud->nom_label), "%s", &operande[1]);
+        }
     } else if (operande[0] == '*') {
         mode = MODE_INDIRECT;
-        lignebin->mode = mode;
-        lignebin->operande = atoi(&operande[1]);
+        noeud->mode = mode;
+        if (isdigit(operande[1]) || operande[1] == '-') {
+            noeud->est_un_label = 0;
+            noeud->operande = atoi(&operande[1]);
+        } else {
+            noeud->est_un_label = 1;
+            snprintf(noeud->nom_label, sizeof(noeud->nom_label), "%s", &operande[1]);
+        }
+
     } else if (operande[0] == '#') {
         mode = MODE_INDEXE;
-        lignebin->mode = mode;
-        lignebin->operande = atoi(&operande[1]);
+        noeud->mode = mode;
+        if (isdigit(operande[1]) || operande[1] == '-') {
+            noeud->est_un_label = 0;
+            noeud->operande = atoi(&operande[1]);
+        } else {
+            noeud->est_un_label = 1;
+            snprintf(noeud->nom_label, sizeof(noeud->nom_label), "%s", &operande[1]);
+        }
     } else {
         mode = MODE_IMMEDIATE;
-        lignebin->mode = mode;
-        lignebin->operande = atoi(operande);
+        noeud->mode = mode;
+        if (isdigit(operande[0]) || operande[0] == '-') {
+            noeud->est_un_label = 0;
+            noeud->operande = atoi(&operande[0]);
+        } else {
+            noeud->est_un_label = 1;
+            snprintf(noeud->nom_label, sizeof(noeud->nom_label), "%s", operande);
+        }
     }
 
 
@@ -165,7 +217,7 @@ int comparateur(char instruction[], char operande[], int numero_ligne, LigneBin 
         printf("ligne %d: erreur instruction inconnu(%s)\n", numero_ligne, instruction);
         return -1;
     } else {
-        lignebin->opcode=opcode_trouve;
+        noeud->opcode=opcode_trouve;
         printf("ligne %d: Opcode autorisé : %s \n",numero_ligne,NOMS_OPCODES[opcode_trouve]);
     }
 
@@ -182,8 +234,9 @@ int comparateur(char instruction[], char operande[], int numero_ligne, LigneBin 
 }
 
 
-int analyser_ligne(char ligne[], LigneAsm *res, uint16_t memoire[], int *adresse_actuel) {
-    LigneBin lignebin;
+int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, TableLabel table_label[], int *nb_label, int *adresse_actuel) {
+    NoeudAST nouveau_noeud;
+
     int i = 0;
     int j = 0;
 
@@ -219,9 +272,16 @@ int analyser_ligne(char ligne[], LigneAsm *res, uint16_t memoire[], int *adresse
             printf(" ligne %d : erreur le label est invalide\n", res->numero_ligne);
             return -1;
         }
+        if (chercher_label(table_label, *nb_label, res->label) != -1) {
+            printf("ligne %d: erreur label %s deja present\n", res->numero_ligne, res->label);
+            return -1;
+        }
+        snprintf(table_label[*nb_label].nom, sizeof(table_label[*nb_label].nom), "%s", res->label);
+        table_label[*nb_label].adresse = *adresse_actuel;
+        (*nb_label)++;
     }
     /*skip espace*/
-    while (ligne[i] == ' ') {
+    while (ligne[i] == ' ' || ligne[i] == '\t') {
         i++;
     }
 
@@ -252,7 +312,7 @@ int analyser_ligne(char ligne[], LigneAsm *res, uint16_t memoire[], int *adresse
 
 
     /*skip espace*/
-    while (ligne[i] == ' ' ) {
+    while (ligne[i] == ' ' || ligne[i] == '\t') {
         i++;
     }
 
@@ -276,27 +336,18 @@ int analyser_ligne(char ligne[], LigneAsm *res, uint16_t memoire[], int *adresse
         return -1;
     }
 
-    int resultat = comparateur(res->instruction, res->operande, res->numero_ligne, &lignebin);
-
-    if (resultat == -1){
+    
+    if (comparateur(res->instruction, res->operande, res->numero_ligne, &nouveau_noeud) == -1) {
         return -1;
     }
-    
-    convertisseur(&lignebin);
-    memoire[*adresse_actuel] = lignebin.resultat;
-    *adresse_actuel += 1;
+    nouveau_noeud.adresse_memoire = *adresse_actuel;
 
-
-    printf("ligne %d: opcode bin :%d - mode bin : %d - operande bin : %d\n", lignebin.numero_ligne,lignebin.opcode,lignebin.mode,lignebin.operande );
-    printf("======================================================================\n");
-    printf("============================Résultat==================================\n");
-    printf("======================================================================\n");
-    printf("ligne %d: %x\n", lignebin.numero_ligne, lignebin.resultat );
-    printf("======================================================================\n");
+    ast[*nb_noeuds] = nouveau_noeud;
+    (*nb_noeuds)++;
+    (*adresse_actuel)++;
 
     return 1;
 }
-
 
 
 
@@ -313,11 +364,17 @@ int main(int argc, char *argv[]) {
 
     char buffer[TAILLE_LIGNE];
     int num_ligne = 0;
-    int nb_ok = 0;
+    int nb_good = 0;
     int nb_erreurs = 0;
     char nom_fichier[512];
     uint16_t memoire[512] = {0};
     int adresse_actuel = 0;
+
+    TableLabel table_label[512];
+    int nb_label = 0;
+
+    NoeudAST ast[512];
+    int nb_noeuds = 0;
 
     if (argc >= 2) {
         snprintf(nom_fichier, sizeof(nom_fichier), "%s", argv[1]);
@@ -336,26 +393,37 @@ int main(int argc, char *argv[]) {
 
     while (fgets(buffer, TAILLE_LIGNE, fichier) != NULL) {
         num_ligne++;
-
         LigneAsm ma_ligne;
         ma_ligne.numero_ligne = num_ligne;
 
-
-        int resultat = analyser_ligne(buffer, &ma_ligne, memoire, &adresse_actuel);
-
+        int resultat = analyser_ligne(buffer, &ma_ligne, ast, &nb_noeuds, table_label, &nb_label, &adresse_actuel);
         if (resultat == 1) {
-            afficher_ligne(&ma_ligne);
-            nb_ok++;
+            nb_good++;
         } else if (resultat == -1) {
             nb_erreurs++;
         }
     }
-
-
     fclose(fichier);
 
+    printf("\ntble des label\n");
+
+    for (int i = 0; i < nb_label; i++) {
+        printf("label : %s -> adresse :%d\n", table_label[i].nom, table_label[i].adresse);
+    }
+
+    printf("\nast: nb instr: %d \n", nb_noeuds);
+    for (int i = 0; i < nb_noeuds; i++) {
+        printf("Adresse %d - ligne %d : opcode= %d, mode = %d", ast[i].adresse_memoire, ast[i].numero_ligne, ast[i].opcode, ast[i].mode);
+        if (ast[i].est_un_label) {
+            printf("label=%s\n", ast[i].nom_label);
+        } else {
+            printf("val=%d\n", ast[i].operande);
+        }
+    }
+
+
     printf("\n\n\n____________________________________________________________________________________________\n");
-    printf("\n bilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_ok, nb_erreurs);
+    printf("\n bilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_good, nb_erreurs);
     printf("\n____________________________________________________________________________________________\n");
 
     printf("\n tableau memoire:\n");
