@@ -148,9 +148,9 @@ int chercher_label(TableLabel table[], int nb_label, char nom_cherche[]) {
     return -1;
 }
 
-void convertisseur(LigneBin *lignebin){
+void convertisseur(NoeudAST *noeud){
 
-    lignebin->resultat = ((lignebin->operande & 0x1FF) << 7) | ((lignebin->mode & 0x03) << 5) | (lignebin->opcode & 0x1F);
+    noeud->resultat = ((noeud->operande & 0x1FF) << 7) | ((noeud->mode & 0x03) << 5) | (noeud->opcode & 0x1F);
 
 }
 
@@ -350,7 +350,27 @@ int analyser_ligne(char ligne[], LigneAsm *res, NoeudAST ast[], int *nb_noeuds, 
 }
 
 
+int generer_le_binaire(NoeudAST ast[], int nb_noeuds, TableLabel table_label[], int nb_label, uint16_t memoire[]) {
+    
+    for (int i = 0; i < nb_noeuds; i++) {
 
+        if (ast[i].est_un_label == 1) {
+            int adresse_trouvee = chercher_label(table_label, nb_label, ast[i].nom_label);
+            if (adresse_trouvee == -1) {
+                printf("ligne %d : erreur label %s\n", ast[i].numero_ligne, ast[i].nom_label);
+                return -1;
+            }
+            ast[i].operande = adresse_trouvee;
+        }
+
+
+
+        convertisseur(&ast[i]);
+        memoire[ast[i].adresse_memoire] = ast[i].resultat;
+
+    }
+    return 1;
+}
 
 
 void afficher_ligne(LigneAsm *l) {
@@ -421,6 +441,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    generer_le_binaire(ast, nb_noeuds, table_label, nb_label, memoire);
 
     printf("\n\n\n____________________________________________________________________________________________\n");
     printf("\n bilan: %d lignes lues, %d instructions valides, %d erreurs.\n",num_ligne, nb_good, nb_erreurs);
@@ -430,6 +451,16 @@ int main(int argc, char *argv[]) {
     for (int i = 0; i < adresse_actuel; i++) {
         printf("memoire[%d]=0x%04X\n", i, memoire[i]);
     }
+
+
+    FILE *fichier_bin = fopen("sortie.bin", "wb");
+    if (fichier_bin == NULL) {
+        printf("impossible de creer le file\n");
+        return 1;
+    }
+    fwrite(memoire, sizeof(uint16_t), adresse_actuel, fichier_bin);
+    fclose(fichier_bin);
+    printf("\n!!!!!!!fichier cree avec succes (%d mots) !!!!!!!!!\n", adresse_actuel);
 
     return 0;
 }
