@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdint.h>
 
+// struct de la machine m2m avec registres et memoire
 typedef struct {
     uint16_t memoire[512]; 
     int16_t ACC;       
@@ -12,6 +13,7 @@ typedef struct {
     int STATUS;
 } Machinem2m;
 
+// tt les opcodes de la machine
 typedef enum {
     OP_LDA, 
     OP_STA,
@@ -55,6 +57,7 @@ const char * NOMS_OPCODES[NB_OPCODES] = {
     "STP"
 };
 
+// les diff modes d'adressage
 typedef enum {
     MODE_IMMEDIATE, 
     MODE_DIRECT, 
@@ -82,6 +85,15 @@ const char * SYMBOLES_MODES[NB_MODES] = {
 
 /*Initialisation de la structure machine*/
 void initialiser_machine(Machinem2m *m) {
+    /*
+    Remet tt les cases memoire et registres à 0 et STATUS à 1
+
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine à init
+
+    Return:
+    rien
+    */
     for (int i = 0; i < 512; i++) {
         m->memoire[i] = 0;
     }
@@ -96,6 +108,15 @@ void initialiser_machine(Machinem2m *m) {
 
 /*Affichage dela machine*/
 void afficher_machine(Machinem2m *m){
+    /*
+    Affiche l'etat actuel des registres et drapeaux
+
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine à afficher
+
+    Return:
+    rien
+    */
     printf("PC: %d - IR: 0x%X- ACC: %d - XR: %d - N:%d - Z: %d\n___________________________________\n",m->PC, m->IR, m->ACC, m->XR, m->N, m->Z);
 }
 
@@ -104,6 +125,15 @@ void afficher_machine(Machinem2m *m){
 
 /* Fonction de Mode */
 int16_t mode_immediat(uint16_t ofield) {
+    /*
+    Recup une valeur immediate sur 9 bits avec gestion du signe
+
+    Arg(s):
+    -ofield[uint16_t]: champ operande sur 9 bits
+
+    Return:
+    la valeur signée sur 16 bits
+    */
     if (ofield & 0x0100) {
         return (int16_t)(ofield | 0xFE00);
     }
@@ -111,6 +141,16 @@ int16_t mode_immediat(uint16_t ofield) {
 }
 
 int16_t mode_direct(uint16_t ofield,Machinem2m *m) {
+    /*
+    Lit directment la valeur en memoire à l'adresse ofield
+
+    Arg(s):
+    -ofield[uint16_t]: adresse memoire
+    -m[Machinem2m *]: pointeur vers la machine
+
+    Return:
+    la valeur lue ou 0 si hors memoire
+    */
     if (ofield >= 512) {
         printf("Erreur : adresse mémoire %d \n", ofield);
         return 0;
@@ -119,7 +159,16 @@ int16_t mode_direct(uint16_t ofield,Machinem2m *m) {
 }
 
 int16_t mode_indirect(uint16_t ofield,Machinem2m *m) {
+    /*
+    Lit une valeur en mode indirect (adresse ds la memoire puis valeur finale)
 
+    Arg(s):
+    -ofield[uint16_t]: adresse de la 1ere case memoire
+    -m[Machinem2m *]: pointeur vers la machine
+
+    Return:
+    la valeur finale ou 0 si erreur
+    */
     if (ofield >= 512) {
         printf("Erreur : première adresse %d \n", ofield);
         return 0;
@@ -135,7 +184,16 @@ int16_t mode_indirect(uint16_t ofield,Machinem2m *m) {
 }
 
 int16_t mode_indexe(uint16_t ofield,Machinem2m *m) {
+    /*
+    Lit une valeur en mode indexé avec XR
 
+    Arg(s):
+    -ofield[uint16_t]: adresse de base
+    -m[Machinem2m *]: pointeur vers la machine
+
+    Return:
+    la valeur à l'adresse ofield + XR ou 0 si erreur
+    */
     int adresse_finale = ofield + m->XR;
     if (adresse_finale < 0 || adresse_finale >= 512) {
         printf("Erreur : adresse indexée %d \n", adresse_finale);
@@ -153,6 +211,17 @@ int16_t mode_indexe(uint16_t ofield,Machinem2m *m) {
 
 
 int16_t lire_valeur (Machinem2m *m, uint8_t mode, uint16_t ofield){
+    /*
+    Choisit le bon mode et recup la valeur selon l'adressage
+
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine
+    -mode[uint8_t]: mode d'adressage utilisé
+    -ofield[uint16_t]: champ operande
+
+    Return:
+    la valeur récupérée ou 0 si mode pas conni
+    */
     if (mode == MODE_IMMEDIATE) {
         return mode_immediat(ofield);
     } 
@@ -174,6 +243,17 @@ int16_t lire_valeur (Machinem2m *m, uint8_t mode, uint16_t ofield){
 
 
 int choper_adresse (Machinem2m *m, uint8_t mode, uint16_t ofield){
+    /*
+    Calcule et renvoi l'adresse memoire finale pr les ecritures et sauts
+
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine
+    -mode[uint8_t]: mode d'adressage (direct, indirect, indexe)
+    -ofield[uint16_t]: champ operande
+
+    Return:
+    l'adresse valide (0 à 511) ou -1 si erreur
+    */
     if (mode == MODE_DIRECT) {
         if (ofield >= 512) {
             printf("Erreur : adresse %d\n", ofield);
@@ -210,7 +290,18 @@ int choper_adresse (Machinem2m *m, uint8_t mode, uint16_t ofield){
 
 
 void executer_une_instruction(Machinem2m *m,Opcode opcode, uint8_t mode, uint16_t operande  ) {
+    /*
+    Execute l'instruction decodee et met à jour les registres / drapeaux
 
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine
+    -opcode[Opcode]: code de l'instruction à executer
+    -mode[uint8_t]: mode d'adressage
+    -operande[uint16_t]: operande de l'instruction
+
+    Return:
+    rien
+    */
     switch (opcode) {
 
         /* Instruction pour lire valeur*/
@@ -355,6 +446,15 @@ void executer_une_instruction(Machinem2m *m,Opcode opcode, uint8_t mode, uint16_
 
 
 void decoder(Machinem2m *m) {
+    /*
+    Lit le mot à PC, decoupe opcode/mode/operande et lance l'execution
+
+    Arg(s):
+    -m[Machinem2m *]: pointeur vers la machine
+
+    Return:
+    rien
+    */
     m->IR = m->memoire[m->PC];
     m->PC++;
 
@@ -382,6 +482,16 @@ void decoder(Machinem2m *m) {
 }
 
 int chargement_fichier_bin(const char *nom_fichier, Machinem2m * m){
+    /*
+    Charge un fichier .bin ds la memoire de la machine
+
+    Arg(s):
+    -nom_fichier[const char *]: chemin du fichier binaire
+    -m[Machinem2m *]: pointeur vers la machine
+
+    Return:
+    1 si ok, 0 si erreur
+    */
     FILE * fichier = fopen(nom_fichier, "rb");
     if (fichier == NULL) {
         printf("erreur : le fichier fonctionne pas : %s\n", nom_fichier);
